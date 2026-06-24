@@ -115,7 +115,7 @@ class EmbeddingAnalyzer:
                         n_components=2,
                         perplexity=perp,
                         random_state=self.settings.random_seed,
-                        n_iter=1000,
+                        max_iter=1000,
                         init='random'
                     )
                     tsne_coords = tsne.fit_transform(embeddings)
@@ -158,8 +158,7 @@ class EmbeddingAnalyzer:
                 
                 # Save coordinates to individual JSON
                 coord_path = os.path.join(self.embed_dir, f"{run_key}_projections.json")
-                tmp_coord_path = coord_path + ".tmp"
-                with open(tmp_coord_path, "w") as f:
+                with open(coord_path, "w") as f:
                     json.dump({
                         "run_key": run_key,
                         "nodes": nodes,
@@ -167,7 +166,6 @@ class EmbeddingAnalyzer:
                         "projections": projections,
                         "projection_errors": projection_errors
                     }, f, indent=4)
-                os.replace(tmp_coord_path, coord_path)
                     
             except Exception as e:
                 logger.error(f"Error analyzing embedding file {file_name}: {e}", exc_info=True)
@@ -175,10 +173,8 @@ class EmbeddingAnalyzer:
 
         # Save consolidating report
         consolidated_path = os.path.join(self.reports_dir, "embedding_analysis_report.json")
-        tmp_consolidated_path = consolidated_path + ".tmp"
-        with open(tmp_consolidated_path, "w") as f:
+        with open(consolidated_path, "w") as f:
             json.dump(results_report, f, indent=4)
-        os.replace(tmp_consolidated_path, consolidated_path)
 
         logger.info(f"Embedding analysis complete. Summary saved to '{consolidated_path}'.")
         return results_report

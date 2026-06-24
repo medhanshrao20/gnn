@@ -1,9 +1,64 @@
+# Virtual Environments
 venv/
+.venv/
+env/
+ENV/
+
+# Python Cache
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# Jupyter
 .ipynb_checkpoints/
 
+# Logs
+*.log
+
+# Model Files
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.onnx
+
+# Cache
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Data
 data/
+
+# Data Outputs
+results/
+**/results/
+output/
+outputs/
+predictions/
 checkpoints/
 runs/
-logs/
+wandb/
+mlruns/
+
+# Temporary Files
+*.tmp
+*.temp
+
+# VS Code
+.vscode/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Large Data Files
+*.npy
+*.npz
+*.pkl
+*.joblib

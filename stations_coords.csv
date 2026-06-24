@@ -1,0 +1,14 @@
+station,latitude,longitude,sea_area,platform_type,notes
+BRAGE,60.5363,3.0455,North Sea,Fixed jacket,Block 31/4 - Norwegian Central North Sea
+GJOAFELTET,61.3333,2.8667,North Sea / Norwegian Sea border,Semi-submersible,Block 36/7 - Johan Sverdrup area
+GRANEFELTET,59.1667,2.4167,North Sea,Fixed jacket,Block 25/11 - Southern Norwegian North Sea
+HEIDRUN,65.3167,7.3167,Norwegian Sea,TLP,Block 6507/7 - Mid-Norwegian continental shelf
+KVITEBJORNFELTET,61.0333,2.5667,North Sea,Semi-submersible,Block 34/11 - Northern North Sea
+NORNE,66.0167,8.0833,Norwegian Sea,FPSO,Block 6608/10 - Northernmost station
+OSEBERG_C,60.5167,2.8333,North Sea,Fixed jacket,Block 30/6 - central Oseberg area
+OSEBERG_SOR,60.3667,2.7667,North Sea,Fixed jacket,Block 30/9 - southern Oseberg area
+SLEIPNER_A,58.3667,1.9167,North Sea,Concrete gravity,Block 15/9 - Southernmost station
+SNORRE_B,61.5000,2.2167,North Sea / Norwegian Sea border,Semi-submersible,Block 34/7
+STATFJORD_A,61.2500,1.8500,North Sea,Concrete gravity,Block 33/9 - Statfjord field
+TROLL_A,60.6500,3.7167,North Sea,Concrete gravity,Block 31/2 - Eastern North Sea
+VISUNDFELTET,61.4333,2.4333,Norwegian Sea,Semi-submersible,Block 34/8

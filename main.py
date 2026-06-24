@@ -23,20 +23,16 @@ from graph_validation import GraphValidator, CentralityAnalyzer
 from visualization import Visualizer
 from gnn import GNNTrainer, EmbeddingAnalyzer
 from reports import ReportGenerator
-from utils import setup_global_logging, get_station_logger, set_seed, get_execution_metadata
+from utils import setup_global_logging, get_station_logger, install_terminal_tee, set_seed, get_execution_metadata
 
 logger = logging.getLogger("pipeline")
 
 def atomic_write_json(path: str, payload: Dict[str, Any]) -> None:
-    tmp_path = path + ".tmp"
-    with open(tmp_path, "w") as f:
+    with open(path, "w") as f:
         json.dump(payload, f, indent=4)
-    os.replace(tmp_path, path)
 
 def atomic_write_csv(path: str, df: pd.DataFrame, **kwargs) -> None:
-    tmp_path = path + ".tmp"
-    df.to_csv(tmp_path, **kwargs)
-    os.replace(tmp_path, path)
+    df.to_csv(path, **kwargs)
 
 def is_station_success(report: Dict[str, Any]) -> bool:
     if report.get("success") is False:
@@ -51,6 +47,7 @@ def process_single_station(args: Tuple[str, List[str], Settings]) -> Dict[str, A
     Captures all exceptions to prevent pipeline crash.
     """
     station_name, files, settings = args
+    install_terminal_tee(settings.results_dir)
     
     # Initialize station logger
     station_logger = get_station_logger(station_name, settings.results_dir, settings.log_level)
@@ -65,18 +62,25 @@ def process_single_station(args: Tuple[str, List[str], Settings]) -> Dict[str, A
             station_logger.error(f"Merged DataFrame is empty for station '{station_name}'. Aborting.")
             return {"station_name": station_name, "success": False, "status": "Failed", "reason": "No data loaded."}
 
-        # 2. Run Data Audit
-        auditor = DataAuditor(station_name, settings.results_dir)
-        audit_report = auditor.run_audit(df)
+        # 2. Classify raw schema so cleaning knows which columns to protect.
+        raw_classifications = ColumnClassifier.classify_columns(df)
 
-        # 3. Column Classification
-        classifications = ColumnClassifier.classify_columns(df)
-
-        # 4. Data Cleaning
+        # 3. Dedicated cleaning stage. Every later stage must consume cleaned_df only.
         cleaner = DataCleaner(station_name, settings.results_dir, settings)
-        cleaned_df, cleaning_report = cleaner.clean_data(df, classifications)
+        cleaned_df, cleaning_report = cleaner.clean_data(df, raw_classifications)
 
-        # 5. Scaling
+        if cleaned_df.empty:
+            station_logger.error(f"Cleaned DataFrame is empty for station '{station_name}'. Aborting.")
+            return {"station_name": station_name, "success": False, "status": "Failed", "reason": "No usable data after cleaning."}
+
+        # 4. Classify the cleaned schema for all downstream stages.
+        classifications = ColumnClassifier.classify_columns(cleaned_df)
+
+        # 5. Run Data Audit on cleaned data only.
+        auditor = DataAuditor(station_name, settings.results_dir)
+        audit_report = auditor.run_audit(cleaned_df)
+
+        # 6. Scaling
         scaler = DataScaler(station_name, settings.results_dir)
         scaled_df = scaler.scale_data(cleaned_df, classifications)
 
@@ -171,6 +175,7 @@ def process_single_station(args: Tuple[str, List[str], Settings]) -> Dict[str, A
         station_logger.info(f"==== COMPLETED PROCESSING FOR STATION: {station_name} ====")
         station_summary["success"] = True
         station_summary["status"] = "Success"
+        station_summary["file_metadata"] = file_meta
         return station_summary
 
     except Exception as e:
@@ -226,10 +231,12 @@ def main():
 
     # Ensure results folder exists
     os.makedirs(settings.results_dir, exist_ok=True)
+    terminal_capture_path = install_terminal_tee(settings.results_dir)
 
     # 2. Boot up Logger
     global_logger = setup_global_logging(settings.log_level, settings.results_dir)
     global_logger.info("Initializing Autonomous Graph Analytics Framework...")
+    global_logger.info(f"Terminal transcript capture enabled at '{terminal_capture_path}'.")
 
     # 3. Initialize reproducibility seed
     set_seed(settings.random_seed)

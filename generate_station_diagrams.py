@@ -18,6 +18,25 @@ GRAPH_TYPES = ("correlation", "top_k", "weighted", "learnable")
 NON_FEATURE_COLUMNS = {"time", "element", "value"}
 
 
+def resolve_results_source(results_dir: Path) -> Path:
+    if any((child / "graphs").is_dir() for child in results_dir.iterdir() if child.is_dir()):
+        return results_dir
+
+    run_dirs = sorted(
+        [
+            child for child in results_dir.iterdir()
+            if child.is_dir() and child.name.startswith("run_")
+        ],
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for run_dir in run_dirs:
+        if any((child / "graphs").is_dir() for child in run_dir.iterdir() if child.is_dir()):
+            return run_dir
+
+    return results_dir
+
+
 def load_station_summary(station_dir: Path) -> Dict:
     summary_path = station_dir / "reports" / "station_summary.json"
     if not summary_path.exists():
@@ -324,16 +343,17 @@ def save_station_graph_diagram(
         widths = [1.4 + 5.2 * (data["abs_weight"] / max_weight) for _, _, data in edges]
         edge_colors = ["#2b6cb0" if data["weight"] >= 0 else "#c53030" for _, _, data in edges]
 
-        nx.draw_networkx_edges(
-            graph,
-            pos,
-            width=widths,
-            edge_color=edge_colors,
-            alpha=0.70,
-            arrows=isinstance(graph, nx.DiGraph),
-            arrowsize=14,
-            ax=graph_ax,
-        )
+        edge_draw_kwargs = {
+            "width": widths,
+            "edge_color": edge_colors,
+            "alpha": 0.70,
+            "arrows": isinstance(graph, nx.DiGraph),
+            "ax": graph_ax,
+        }
+        if isinstance(graph, nx.DiGraph):
+            edge_draw_kwargs["arrowsize"] = 14
+
+        nx.draw_networkx_edges(graph, pos, **edge_draw_kwargs)
         edge_labels = {(source, target): f"w={data['weight']:.2f}" for source, target, data in edges}
         nx.draw_networkx_edge_labels(
             graph,
@@ -383,7 +403,7 @@ def iter_station_dirs(results_dir: Path) -> Iterable[Path]:
 
 
 def generate_diagrams(project_dir: Path, graph_types: Iterable[str]) -> List[Path]:
-    results_dir = project_dir / "results"
+    results_dir = resolve_results_source(project_dir / "results")
     diagrams_dir = project_dir / "diagrams"
     generated: List[Path] = []
 

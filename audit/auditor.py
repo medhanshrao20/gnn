@@ -110,10 +110,8 @@ class DataAuditor:
 
         # Save to JSON
         json_path = os.path.join(self.audit_dir, "audit_report.json")
-        tmp_json_path = json_path + ".tmp"
-        with open(tmp_json_path, "w") as f:
+        with open(json_path, "w") as f:
             json.dump(audit_results, f, indent=4)
-        os.replace(tmp_json_path, json_path)
             
         # Save to Markdown
         md_path = os.path.join(self.audit_dir, "audit_report.md")
@@ -124,8 +122,7 @@ class DataAuditor:
 
     def _save_markdown_report(self, audit: Dict[str, Any], file_path: str):
         """Generates a readable Markdown summary of the audit."""
-        tmp_file_path = file_path + ".tmp"
-        with open(tmp_file_path, "w") as f:
+        with open(file_path, "w") as f:
             f.write(f"# Data Audit Report: {audit['station_name']}\n\n")
             f.write("## Dataset Summary\n\n")
             f.write(f"- **Total Rows:** {audit['row_count']}\n")
@@ -143,4 +140,3 @@ class DataAuditor:
                 iqr = meta['outliers_iqr'] if meta['outliers_iqr'] is not None else "-"
                 zsc = meta['outliers_zscore'] if meta['outliers_zscore'] is not None else "-"
                 f.write(f"| `{col}` | `{meta['dtype']}` | {meta['missing_count']} | {meta['missing_percentage']*100:.2f}% | {meta['unique_values']} | {iqr} | {zsc} |\n")
-        os.replace(tmp_file_path, file_path)

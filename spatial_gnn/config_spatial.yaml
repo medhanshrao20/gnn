@@ -1,0 +1,48 @@
+# Data paths (relative to spatial_gnn/ folder)
+data_dir: "../data"
+results_dir: "../results"
+coords_file: "data/raw/stations_coords.csv"
+output_dir: "results"
+
+# Reproducibility
+random_seed: 42
+
+# Node feature settings
+linear_features:
+  - air_temperature
+  - relative_humidity
+  - wind_speed
+  - dew_point_temperature
+circular_features:
+  - wind_from_direction
+include_wind_speed_quantiles: true
+
+# Correlation settings
+max_lag_steps: 6
+correlation_method: "pearson"
+min_shared_rows_for_correlation: 50
+lag_significance_threshold: 0.3
+wind_bearing_tolerance_deg: 45
+
+# Graph construction
+k_neighbors: 3
+scale_km: 200.0
+
+# GNN training
+hidden_dim: 32
+embedding_dim: 16
+gnn_epochs: 300
+gnn_lr: 0.001
+weight_decay: 0.001
+gradient_clip_norm: 1.0
+dropout: 0.1
+gat_num_heads: 4
+train_graphsage: true
+train_gat: true
+
+# Analysis
+cluster_k_values: [2, 3, 4]
+
+# Runtime
+strict_mode: false
+log_level: "INFO"

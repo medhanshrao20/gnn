@@ -1,0 +1,14 @@
+station,latitude,longitude,sea_area,platform_type
+BRAGE,60.5363,3.0455,North Sea,Fixed jacket
+GJOAFELTET,61.3333,2.8667,North Sea,Semi-submersible
+GRANEFELTET,59.1667,2.4167,North Sea,Fixed jacket
+HEIDRUN,65.3167,7.3167,Norwegian Sea,TLP
+KVITEBJORNFELTET,61.0333,2.5667,North Sea,Semi-submersible
+NORNE,66.0167,8.0833,Norwegian Sea,FPSO
+OSEBERG_C,60.5167,2.8333,North Sea,Fixed jacket
+OSEBERG_SOR,60.3667,2.7667,North Sea,Fixed jacket
+SLEIPNER_A,58.3667,1.9167,North Sea,Concrete gravity
+SNORRE_B,61.5000,2.2167,North Sea,Semi-submersible
+STATFJORD_A,61.2500,1.8500,North Sea,Concrete gravity
+TROLL_A,60.6500,3.7167,North Sea,Concrete gravity
+VISUNDFELTET,61.4333,2.4333,Norwegian Sea,Semi-submersible

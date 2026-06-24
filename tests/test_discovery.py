@@ -1,7 +1,6 @@
 import os
 import tempfile
 import pandas as pd
-import pytest
 from data_discovery.discovery import DataDiscoveryEngine
 
 def test_station_and_file_discovery():
@@ -46,5 +45,10 @@ def test_load_and_merge_schema_drift():
         df2.to_csv(file2, index=False)
         
         engine = DataDiscoveryEngine(tmpdir)
-        with pytest.raises(ValueError, match="Schema drift detected"):
-            engine.load_and_merge_station_files([file1, file2])
+        merged, metadata = engine.load_and_merge_station_files([file1, file2])
+
+        assert metadata["schema_drift"] is True
+        assert merged.shape == (2, 3)
+        assert set(merged.columns) == {"time", "val_a", "val_b"}
+        assert merged["val_a"].isna().sum() == 1
+        assert merged["val_b"].isna().sum() == 1

@@ -3,6 +3,46 @@ import logging
 import sys
 from typing import Any
 
+class TeeStream:
+    def __init__(self, stream: Any, log_path: str):
+        self.stream = stream
+        self.log_path = log_path
+        self._log_file = open(log_path, "a", encoding="utf-8", buffering=1)
+        self.encoding = getattr(stream, "encoding", "utf-8")
+        self.errors = getattr(stream, "errors", "replace")
+
+    def write(self, text: str) -> int:
+        self.stream.write(text)
+        self._log_file.write(text)
+        return len(text)
+
+    def flush(self) -> None:
+        self.stream.flush()
+        self._log_file.flush()
+
+    def isatty(self) -> bool:
+        return self.stream.isatty() if hasattr(self.stream, "isatty") else False
+
+    def fileno(self) -> int:
+        return self.stream.fileno()
+
+
+def install_terminal_tee(results_dir: str, file_name: str = "terminal_capture.log") -> str:
+    """
+    Mirrors everything written to stdout/stderr into results/<file_name>.
+    Safe to call in the parent and worker processes; repeated calls for the
+    same path are ignored within a process.
+    """
+    os.makedirs(results_dir, exist_ok=True)
+    log_path = os.path.join(results_dir, file_name)
+    if getattr(sys.stdout, "_terminal_tee_path", None) != log_path:
+        sys.stdout = TeeStream(sys.stdout, log_path)
+        setattr(sys.stdout, "_terminal_tee_path", log_path)
+    if getattr(sys.stderr, "_terminal_tee_path", None) != log_path:
+        sys.stderr = TeeStream(sys.stderr, log_path)
+        setattr(sys.stderr, "_terminal_tee_path", log_path)
+    return log_path
+
 def setup_global_logging(log_level: str = "INFO", results_dir: str = "results") -> logging.Logger:
     """
     Sets up the global logging environment.

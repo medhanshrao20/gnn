@@ -63,6 +63,7 @@ class DataDiscoveryEngine:
         file_inventory = []
         schema_drift_detected = False
         all_columns = set()
+        skipped_files = []
         
         for file_path in files:
             file_name = os.path.basename(file_path)
@@ -87,7 +88,9 @@ class DataDiscoveryEngine:
                 
                 if len(all_columns) > 0 and set(df.columns) != all_columns:
                     schema_drift_detected = True
-                    raise ValueError(f"Schema drift detected in {file_name}. Columns do not match preceding files.")
+                    logger.warning(
+                        f"Schema drift detected in {file_name}. Merging by column name and filling gaps with NaN."
+                    )
                 
                 all_columns.update(df.columns)
                 
@@ -102,8 +105,9 @@ class DataDiscoveryEngine:
                 dfs.append(df)
                 
             except Exception as e:
-                logger.error(f"Error loading file {file_path}: {e}. Failing station.")
-                raise
+                logger.error(f"Error loading file {file_path}: {e}. Skipping file and continuing.")
+                skipped_files.append({"file_path": file_path, "error": str(e)})
+                continue
         
         if not dfs:
             return pd.DataFrame(), {"file_inventory": [], "schema_drift": False, "total_rows": 0, "total_cols": 0}
@@ -117,18 +121,26 @@ class DataDiscoveryEngine:
             timestamp_col = self._find_likely_timestamp_column(merged_df)
             
         if timestamp_col:
-            # Parse dates unambiguously to UTC and check for invalid rows
             temp_ts = pd.to_datetime(merged_df[timestamp_col], errors='coerce', utc=True)
-            if temp_ts.isna().any():
-                logger.error(f"Invalid dates found in timestamp column '{timestamp_col}'. Failing station.")
-                raise ValueError(f"Invalid dates in timestamp column '{timestamp_col}'.")
-            
-            merged_df = merged_df.iloc[temp_ts.argsort()]
-            logger.info(f"Sorted merged data chronologically by likely timestamp column '{timestamp_col}'.")
+            if temp_ts.notna().any():
+                merged_df = (
+                    merged_df.assign(_sort_timestamp=temp_ts)
+                    .sort_values("_sort_timestamp", na_position="last")
+                    .drop(columns=["_sort_timestamp"])
+                    .reset_index(drop=True)
+                )
+                invalid_count = int(temp_ts.isna().sum())
+                if invalid_count:
+                    logger.warning(
+                        f"Found {invalid_count} invalid timestamp value(s) in '{timestamp_col}'. "
+                        "Leaving them for the cleaning stage."
+                    )
+                logger.info(f"Sorted merged data chronologically by likely timestamp column '{timestamp_col}'.")
 
         metadata = {
             "file_inventory": file_inventory,
             "schema_drift": schema_drift_detected,
+            "skipped_files": skipped_files,
             "total_rows": merged_df.shape[0],
             "total_cols": merged_df.shape[1]
         }

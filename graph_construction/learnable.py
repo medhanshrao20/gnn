@@ -65,12 +65,12 @@ class LearnableGraphBuilder:
             return adj_matrix, G, pd.DataFrame(columns=["source", "target", "weight"])
 
         # Compute initial correlation as starting point
-        corr = df[feature_cols].corr().fillna(0).values
+        corr = df[feature_cols].corr().fillna(0).to_numpy(copy=True)
         # Strip self-loops for init
         np.fill_diagonal(corr, 0.0)
 
         # Prepare PyTorch data
-        X = torch.FloatTensor(df[feature_cols].values)
+        X = torch.FloatTensor(df[feature_cols].to_numpy(copy=True))
         if torch.isnan(X).any() or torch.isinf(X).any():
             logger.warning("Learnable Graph: input contains NaN/inf values. Replacing with 0.0.")
             X = torch.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)

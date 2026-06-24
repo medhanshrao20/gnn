@@ -39,10 +39,8 @@ class ReportGenerator:
         station_rep_dir = os.path.join(self.results_dir, station_name, "reports")
         os.makedirs(station_rep_dir, exist_ok=True)
         json_path = os.path.join(station_rep_dir, "station_summary.json")
-        tmp_json_path = json_path + ".tmp"
-        with open(tmp_json_path, "w") as f:
+        with open(json_path, "w") as f:
             json.dump(station_report, f, indent=4)
-        os.replace(tmp_json_path, json_path)
 
         # Write Markdown
         md_path = os.path.join(station_rep_dir, "station_summary.md")
@@ -60,10 +58,8 @@ class ReportGenerator:
         
         # Write JSON
         json_path = os.path.join(self.global_dir, "global_summary.json")
-        tmp_json_path = json_path + ".tmp"
-        with open(tmp_json_path, "w") as f:
+        with open(json_path, "w") as f:
             json.dump(global_data, f, indent=4)
-        os.replace(tmp_json_path, json_path)
 
         # Write Markdown
         md_path = os.path.join(self.global_dir, "global_summary.md")
@@ -71,8 +67,7 @@ class ReportGenerator:
         logger.info(f"Generated global summary report at '{md_path}'.")
 
     def _write_station_markdown(self, rep: Dict[str, Any], path: str):
-        tmp_path = path + ".tmp"
-        with open(tmp_path, "w", encoding='utf-8') as f:
+        with open(path, "w", encoding='utf-8') as f:
             def md_escape(text):
                 # Basic markdown escaping for tables
                 text = str(text)
@@ -182,11 +177,8 @@ class ReportGenerator:
                     metrics = analysis.get("metrics", {})
                     f.write(f"| `{run_key}` | {metrics.get('avg_pairwise_distance', 0.0):.4f} | {metrics.get('std_pairwise_distance', 0.0):.4f} | {metrics.get('dimension_variance', 0.0):.4f} | {metrics.get('sparsity', 0.0)*100:.2f}% |\n")
                 f.write("\n")
-        os.replace(tmp_path, path)
-
     def _write_global_markdown(self, glob: Dict[str, Any], path: str):
-        tmp_path = path + ".tmp"
-        with open(tmp_path, "w", encoding='utf-8') as f:
+        with open(path, "w", encoding='utf-8') as f:
             f.write("# Global Consolidated Analytics Summary\n\n")
             
             f.write("## 1. System Metadata & Environment\n\n")

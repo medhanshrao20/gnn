@@ -49,10 +49,8 @@ class GNNTrainer:
             pipeline_report["reason"] = msg
             # Save explanation report
             explanation_path = os.path.join(self.reports_dir, "gnn_explanation.json")
-            tmp_explanation_path = explanation_path + ".tmp"
-            with open(tmp_explanation_path, "w") as f:
+            with open(explanation_path, "w") as f:
                 json.dump(pipeline_report, f, indent=4)
-            os.replace(tmp_explanation_path, explanation_path)
             return pipeline_report
 
         if N < 5:
@@ -192,11 +190,8 @@ class GNNTrainer:
                     
                 embed_df = pd.DataFrame(best_embeddings, index=feature_cols)
                 
-                # Use atomic write for artifact creation
                 embed_csv_path = os.path.join(self.embed_dir, f"{run_key}_embeddings.csv")
-                tmp_path = embed_csv_path + ".tmp"
-                embed_df.to_csv(tmp_path)
-                os.replace(tmp_path, embed_csv_path)
+                embed_df.to_csv(embed_csv_path)
                     
                 # Log report
                 pipeline_report["runs"][run_key] = {
@@ -211,9 +206,7 @@ class GNNTrainer:
 
         # Save orchestrator run report
         report_path = os.path.join(self.reports_dir, "gnn_report.json")
-        tmp_report_path = report_path + ".tmp"
-        with open(tmp_report_path, "w") as f:
+        with open(report_path, "w") as f:
             json.dump(pipeline_report, f, indent=4)
-        os.replace(tmp_report_path, report_path)
 
         return pipeline_report

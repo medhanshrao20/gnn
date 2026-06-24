@@ -31,9 +31,7 @@ class DataScaler:
         if not scale_cols:
             logger.warning("No numeric features found to scale. Saving copy of dataset as scaled.csv.")
             scaled_csv_path = os.path.join(self.scaled_dir, "scaled.csv")
-            tmp_scaled_csv_path = scaled_csv_path + ".tmp"
-            scaled_df.to_csv(tmp_scaled_csv_path, index=False)
-            os.replace(tmp_scaled_csv_path, scaled_csv_path)
+            scaled_df.to_csv(scaled_csv_path, index=False)
             return scaled_df
 
         logger.info(f"Scaling {len(scale_cols)} columns: {scale_cols}")
@@ -42,9 +40,7 @@ class DataScaler:
         scaled_df[scale_cols] = scaler.fit_transform(df[scale_cols])
 
         scaled_csv_path = os.path.join(self.scaled_dir, "scaled.csv")
-        tmp_scaled_csv_path = scaled_csv_path + ".tmp"
-        scaled_df.to_csv(tmp_scaled_csv_path, index=False)
-        os.replace(tmp_scaled_csv_path, scaled_csv_path)
+        scaled_df.to_csv(scaled_csv_path, index=False)
         logger.info(f"Scaled dataset saved to '{scaled_csv_path}'.")
 
         return scaled_df

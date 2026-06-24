@@ -6,6 +6,7 @@ import pandas as pd
 from typing import Dict, Any, List, Tuple
 from sklearn.impute import KNNImputer
 from sklearn.ensemble import IsolationForest
+from .classifier import ColumnClassifier
 
 logger = logging.getLogger("pipeline")
 
@@ -19,7 +20,7 @@ class DataCleaner:
         os.makedirs(self.clean_dir, exist_ok=True)
         os.makedirs(self.reports_dir, exist_ok=True)
 
-    def clean_data(self, df: pd.DataFrame, classifications: Dict[str, str]) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    def clean_data(self, df: pd.DataFrame, classifications: Dict[str, str] = None) -> Tuple[pd.DataFrame, Dict[str, Any]]:
         """
         Cleans the DataFrame:
         1. Drop duplicate rows.
@@ -40,8 +41,67 @@ class DataCleaner:
             "dropped_columns": {},
             "redundant_columns_detected": {},
             "outliers_treated": {},
-            "imputation_strategy": ""
+            "imputation_strategy": "",
+            "renamed_columns": {},
+            "numeric_columns_coerced": [],
+            "invalid_timestamp_rows_dropped": 0,
+            "long_format_pivot": {}
         }
+
+        if cleaned_df.empty:
+            report["reason"] = "Input DataFrame was empty."
+            return cleaned_df, report
+
+        # Normalize common raw-data issues before any analysis stage sees the data.
+        original_columns = list(cleaned_df.columns)
+        cleaned_df.columns = self._dedupe_columns([str(col).strip() for col in cleaned_df.columns])
+        report["renamed_columns"] = {
+            old: new for old, new in zip(original_columns, cleaned_df.columns) if old != new
+        }
+
+        missing_tokens = ["", " ", "na", "n/a", "nan", "null", "none", "-", "--", "N/A", "NA", "NULL"]
+        object_cols = cleaned_df.select_dtypes(include=["object"]).columns
+        for col in object_cols:
+            cleaned_df[col] = cleaned_df[col].map(lambda x: x.strip() if isinstance(x, str) else x)
+        cleaned_df = cleaned_df.replace(missing_tokens, np.nan)
+        cleaned_df = cleaned_df.dropna(axis=0, how="all").dropna(axis=1, how="all")
+
+        for col in cleaned_df.select_dtypes(include=["object"]).columns:
+            converted = pd.to_numeric(cleaned_df[col], errors="coerce")
+            non_null = cleaned_df[col].notna().sum()
+            if non_null and converted.notna().sum() / non_null >= 0.8:
+                cleaned_df[col] = converted
+                report["numeric_columns_coerced"].append(col)
+
+        if classifications is None:
+            classifications = ColumnClassifier.classify_columns(cleaned_df)
+        else:
+            classifications = {
+                report["renamed_columns"].get(col, col): value
+                for col, value in classifications.items()
+                if report["renamed_columns"].get(col, col) in cleaned_df.columns
+            }
+
+        timestamp_cols = [c for c in cleaned_df.columns if classifications.get(c) == "Timestamp"]
+        for col in timestamp_cols:
+            parsed = pd.to_datetime(cleaned_df[col], errors="coerce", utc=True)
+            invalid_mask = cleaned_df[col].notna() & parsed.isna()
+            invalid_count = int(invalid_mask.sum())
+            if invalid_count:
+                logger.warning(f"Dropping {invalid_count} row(s) with invalid timestamps in '{col}'.")
+                cleaned_df = cleaned_df.loc[~invalid_mask].copy()
+                parsed = parsed.loc[~invalid_mask]
+                report["invalid_timestamp_rows_dropped"] += invalid_count
+            cleaned_df[col] = parsed
+
+        cleaned_df, pivot_report = self._pivot_long_measurements(cleaned_df, classifications)
+        if pivot_report:
+            report["long_format_pivot"] = pivot_report
+            classifications = ColumnClassifier.classify_columns(cleaned_df)
+
+        if cleaned_df.empty:
+            report["reason"] = "No rows remained after raw-data cleaning."
+            return cleaned_df, report
 
         # 0. Handle duplicate rows explicitly based on policy
         initial_rows = len(cleaned_df)
@@ -287,16 +347,70 @@ class DataCleaner:
 
         # Save cleaned data
         cleaned_csv_path = os.path.join(self.clean_dir, "cleaned.csv")
-        tmp_cleaned_csv_path = cleaned_csv_path + ".tmp"
-        cleaned_df.to_csv(tmp_cleaned_csv_path, index=False)
-        os.replace(tmp_cleaned_csv_path, cleaned_csv_path)
+        cleaned_df.to_csv(cleaned_csv_path, index=False)
         logger.info(f"Cleaned dataset saved to '{cleaned_csv_path}'.")
 
         # Save report
         report_json_path = os.path.join(self.reports_dir, "cleaning_report.json")
-        tmp_report_json_path = report_json_path + ".tmp"
-        with open(tmp_report_json_path, "w") as f:
+        with open(report_json_path, "w") as f:
             json.dump(report, f, indent=4)
-        os.replace(tmp_report_json_path, report_json_path)
 
         return cleaned_df, report
+
+    @staticmethod
+    def _dedupe_columns(columns: List[str]) -> List[str]:
+        seen = {}
+        deduped = []
+        for col in columns:
+            base = col or "unnamed"
+            count = seen.get(base, 0)
+            deduped.append(base if count == 0 else f"{base}_{count}")
+            seen[base] = count + 1
+        return deduped
+
+    @staticmethod
+    def _pivot_long_measurements(
+        df: pd.DataFrame, classifications: Dict[str, str]
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+        """Convert generic time/key/value measurement tables into feature columns."""
+        timestamp_cols = [c for c in df.columns if classifications.get(c) == "Timestamp"]
+        numeric_cols = [
+            c for c in df.columns
+            if classifications.get(c) == "Numeric Feature" and pd.api.types.is_numeric_dtype(df[c])
+        ]
+        key_cols = [
+            c for c in df.columns
+            if c not in timestamp_cols + numeric_cols
+            and classifications.get(c) in {"Categorical Feature", "Identifier", "Unknown"}
+            and df[c].nunique(dropna=True) > 1
+        ]
+
+        if len(timestamp_cols) != 1 or len(numeric_cols) != 1 or len(key_cols) != 1:
+            return df, {}
+
+        timestamp_col = timestamp_cols[0]
+        key_col = key_cols[0]
+        value_col = numeric_cols[0]
+
+        # Only pivot when rows represent repeated measurements for the same time/key layout.
+        if not df.duplicated(subset=[timestamp_col]).any():
+            return df, {}
+
+        wide_df = (
+            df.pivot_table(
+                index=timestamp_col,
+                columns=key_col,
+                values=value_col,
+                aggfunc="mean"
+            )
+            .sort_index()
+            .reset_index()
+        )
+        wide_df.columns = [str(c) for c in wide_df.columns]
+
+        return wide_df, {
+            "timestamp_column": timestamp_col,
+            "feature_key_column": key_col,
+            "value_column": value_col,
+            "feature_count": int(len(wide_df.columns) - 1)
+        }
